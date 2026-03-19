@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FreshCheck AI | UCS Frontier</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #6366f1; --danger: #ef4444; --success: #22c55e; --warning: #f59e0b; --bg: #0f172a; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: white; display: flex; justify-content: center; padding: 40px 20px; margin: 0; }
+        .dashboard { width: 100%; max-width: 480px; background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 24px; padding: 30px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); }
+        h2 { margin-top: 0; font-weight: 600; background: linear-gradient(to right, #818cf8, #c084fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .algorithm-badge { display: inline-block; padding: 4px 12px; border-radius: 20px; background: rgba(99, 102, 241, 0.2); color: #818cf8; font-size: 0.75rem; font-weight: 600; margin-bottom: 20px; }
+        .input-card { background: rgba(255, 255, 255, 0.03); padding: 20px; border-radius: 16px; margin-bottom: 25px; display: flex; flex-direction: column; gap: 12px; border: 1px solid rgba(255,255,255,0.05); }
+        input { background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); padding: 12px; border-radius: 10px; color: white; outline: none; transition: 0.3s; }
+        input:focus { border-color: var(--primary); }
+        button#actionBtn { background: var(--primary); color: white; border: none; padding: 14px; border-radius: 10px; font-weight: 600; cursor: pointer; transition: 0.3s; }
+        .item-list { display: flex; flex-direction: column; gap: 12px; }
+        .food-card { background: rgba(255, 255, 255, 0.05); border-radius: 12px; padding: 16px; display: flex; justify-content: space-between; align-items: center; border-left: 4px solid #444; transition: 0.3s; }
+        .card-actions { display: flex; gap: 8px; margin-top: 8px; }
+        .btn-small { background: rgba(255,255,255,0.1); padding: 4px 8px; border-radius: 4px; font-size: 0.65rem; color: #94a3b8; border: none; cursor: pointer; }
+        .btn-small:hover { background: rgba(255,255,255,0.2); color: white; }
+        .cost-pill { background: rgba(0,0,0,0.4); padding: 6px 12px; border-radius: 8px; font-family: monospace; font-size: 0.9rem; border: 1px solid rgba(255,255,255,0.1); }
+        
+        /* Urgency Colors */
+        .status-urgent { border-left-color: var(--danger); }
+        .status-warning { border-left-color: var(--warning); }
+        .status-safe { border-left-color: var(--success); }
+        .label-urgent { color: var(--danger); font-size: 0.7rem; font-weight: bold; text-transform: uppercase; }
+        .label-warning { color: var(--warning); font-size: 0.7rem; font-weight: bold; text-transform: uppercase; }
+        .label-safe { color: var(--success); font-size: 0.7rem; font-weight: bold; text-transform: uppercase; }
+    </style>
+</head>
+<body>
+
+<div class="dashboard">
+    <span class="algorithm-badge">UCS: Min-Cost Priority Queue</span>
+    <h2>FreshCheck AI</h2>
+    
+    <div class="input-card">
+        <input type="text" id="foodName" placeholder="Item Name (e.g. Milk)">
+        <input type="date" id="expiryDate">
+        <button id="actionBtn" onclick="addItem()">Add to Frontier</button>
+    </div>
+
+    <div id="itemList" class="item-list"></div>
+</div>
+
+<script>
+    let frontier = [];
+    let editIndex = -1;
+
+    function addItem() {
+        const name = document.getElementById('foodName').value;
+        const dateVal = document.getElementById('expiryDate').value;
+
+        if (!name || !dateVal) return;
+
+        const today = new Date();
+        const expiry = new Date(dateVal);
+        const cost = Math.ceil((expiry - today) / (1000 * 3600 * 24));
+
+        if (editIndex > -1) {
+            frontier[editIndex] = { name, cost, date: dateVal };
+            editIndex = -1;
+            document.getElementById('actionBtn').innerText = "Add to Frontier";
+        } else {
+            frontier.push({ name, cost, date: dateVal });
+        }
+        
+        // UCS Logic: Always keep the frontier sorted by lowest path cost g(n)
+        frontier.sort((a, b) => a.cost - b.cost);
+        render();
+        resetInputs();
+    }
+
+    function deleteItem(index) {
+        frontier.splice(index, 1);
+        render();
+    }
+
+    function editItem(index) {
+        const item = frontier[index];
+        document.getElementById('foodName').value = item.name;
+        document.getElementById('expiryDate').value = item.date;
+        document.getElementById('actionBtn').innerText = "Update & Re-sort";
+        editIndex = index;
+    }
+
+    function resetInputs() {
+        document.getElementById('foodName').value = '';
+        document.getElementById('expiryDate').value = '';
+    }
+
+    function render() {
+        const container = document.getElementById('itemList');
+        container.innerHTML = '';
+
+        frontier.forEach((item, index) => {
+            let statusClass = 'status-safe';
+            let labelClass = 'label-safe';
+            let statusText = 'Safe';
+
+            if (item.cost <= 2) {
+                statusClass = 'status-urgent';
+                labelClass = 'label-urgent';
+                statusText = 'Critical (Use Now)';
+            } else if (item.cost <= 5) {
+                statusClass = 'status-warning';
+                labelClass = 'label-warning';
+                statusText = 'Warning (Near Expiry)';
+            }
+
+            const card = document.createElement('div');
+            card.className = `food-card ${statusClass}`;
+            card.innerHTML = `
+                <div>
+                    <div class="${labelClass}">${statusText}</div>
+                    <div style="font-weight: 600; font-size: 1.1rem;">${item.name}</div>
+                    <div class="card-actions">
+                        <button class="btn-small" onclick="editItem(${index})">Edit</button>
+                        <button class="btn-small" onclick="deleteItem(${index})" style="color: #ef4444;">Delete</button>
+                    </div>
+                </div>
+                <div class="cost-pill">g(n): ${item.cost}</div>
+            `;
+            container.appendChild(card);
+        });
+    }
+</script>
+</body>
+</html>
